@@ -23,6 +23,7 @@
     STANZA_KINDS,
     STANZA_MODES,
     sortByTitle,
+    slugifyId,
     loadLocal,
     saveLocal,
     clearLocal,
@@ -582,7 +583,7 @@
     if (!state.isAdmin) return;
     const now = new Date().toISOString();
     state.draft = {
-      id: uid(),
+      id: "",
       title: "",
       composer: "",
       type: "swarajathi",
@@ -1132,8 +1133,8 @@
         if (!state.isAdmin) return;
         const now = new Date().toISOString();
         const copy = JSON.parse(JSON.stringify(c));
-        copy.id = uid();
         copy.title = `${c.title || "Untitled"} (copy)`;
+        copy.id = slugifyId(copy.title, state.compositions.map((x) => x.id));
         copy.createdAt = now;
         copy.updatedAt = now;
         copy.stanzas.forEach((s) => {
@@ -1585,22 +1586,28 @@
         return;
       }
       const now = new Date().toISOString();
+      const title = state.draft.title.trim();
+      const originalId = state.draft.id;
+      const otherIds = state.compositions.filter((c) => c.id !== originalId).map((c) => c.id);
+      const id = slugifyId(title, otherIds);
       const saved = {
         ...state.draft,
-        title: state.draft.title.trim(),
+        id,
+        title,
         stanzas: (state.draft.stanzas || []).map((s) => cleanStanza(s)),
         updatedAt: now,
       };
       if (!saved.sruti || !saved.sruti.trim()) delete saved.sruti;
       if (!saved.meaning || !saved.meaning.trim()) delete saved.meaning;
       if (!saved.notes || !saved.notes.trim()) delete saved.notes;
-      const exists = state.compositions.some((c) => c.id === saved.id);
+      const exists = Boolean(originalId) && state.compositions.some((c) => c.id === originalId);
       state.compositions = sortByTitle(
-        exists ? state.compositions.map((c) => (c.id === saved.id ? saved : c)) : [...state.compositions, saved],
+        exists ? state.compositions.map((c) => (c.id === originalId ? saved : c)) : [...state.compositions, saved],
       );
       state.selectedId = saved.id;
       state.mode = "view";
       state.draft = null;
+      state.isNewDraft = false;
       state.draftDirty = false;
       persist();
       window.history.replaceState(null, "", `#c/${encodeURIComponent(saved.id)}`);

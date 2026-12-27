@@ -135,13 +135,29 @@
     return base;
   }
 
+  function slugifyId(title, existingIds) {
+    const base =
+      String(title || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "composition";
+    if (!existingIds) return base;
+    const taken = existingIds instanceof Set ? existingIds : new Set(existingIds);
+    if (!taken.has(base)) return base;
+    let n = 2;
+    while (taken.has(`${base}-${n}`)) n += 1;
+    return `${base}-${n}`;
+  }
+
   function normalizeComposition(value) {
     if (!value || typeof value !== "object") return null;
     const { uid, parseAlignedTextToRows } = window.Sahitya.notation;
     const { getTala, matchTalaId } = window.Sahitya.talas;
 
     const title = typeof value.title === "string" ? value.title : "";
-    const id = typeof value.id === "string" && value.id ? value.id : uid();
+    const id = typeof value.id === "string" && value.id.trim() ? value.id.trim() : slugifyId(title);
     if (!title && !Array.isArray(value.stanzas) && !Array.isArray(value.sections)) {
       return null;
     }
@@ -360,6 +376,7 @@
     STANZA_KINDS,
     STANZA_MODES,
     sortByTitle,
+    slugifyId,
     loadLocal,
     saveLocal,
     clearLocal,
